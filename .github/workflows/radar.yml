@@ -1,0 +1,43 @@
+name: Taoyuan PTT Radar
+
+on:
+  schedule:
+    # 每 10 分鐘執行一次 (UTC)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scan-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run PTT Radar
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_FREE_THREAD_ID: ${{ secrets.TG_FREE_THREAD_ID }}
+          TG_SALE_THREAD_ID: ${{ secrets.TG_SALE_THREAD_ID }}
+        run: python ptt_radar.py --limit 12
+
+      - name: Commit updated seen_urls.json
+        run: |
+          if [ -n "$(git status --porcelain seen_urls.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.com"
+            git add seen_urls.json
+            git commit -m "chore: update seen_urls.json [skip ci]"
+            git push
+          fi
